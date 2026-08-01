@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Happy Girlfriend's Day — Bristi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,500&family=Work+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --ink:#0B1026;
+    --indigo:#131B37;
+    --indigo-2:#1B2647;
+    --gold:#E8B54D;
+    --rose:#C9686B;
+    --parchment:#F4ECDC;
+    --mist:#9FB0CC;
+    --serif:'Cormorant Garamond', serif;
+    --sans:'Work Sans', sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{ height:100%; }
+  body{ background:var(--ink); color:var(--parchment); font-family:var(--sans); overflow-x:hidden; }
+
+  ::-webkit-scrollbar{width:10px;}
+  ::-webkit-scrollbar-track{background:var(--ink);}
+  ::-webkit-scrollbar-thumb{
+    background:linear-gradient(180deg, var(--gold), var(--rose));
+    border-radius:10px; border:2px solid var(--ink);
+  }
+  html{scrollbar-width:thin; scrollbar-color:var(--gold) var(--ink);}
+
+  #progress{
+    position:fixed; top:0; left:0; height:3px; width:0%;
+    background:linear-gradient(90deg, var(--rose), var(--gold));
+    z-index:999; transition:width .1s linear;
+  }
+
+  #rain-canvas{
+    position:fixed; inset:0; width:100%; height:100%;
+    z-index:1; pointer-events:none;
+  }
+
+  #glow{
+    position:fixed; width:220px; height:220px; border-radius:50%;
+    background:radial-gradient(circle, rgba(232,181,77,.10), transparent 70%);
+    pointer-events:none; z-index:2; transform:translate(-50%,-50%); transition:opacity .3s;
+  }
+
+  /* ============ SPACE-SCROLL DEPTH SYSTEM ============ */
+  /* the wrapper is the "camera view" — fixed, with real 3D perspective.
+     sections live inside it and are pushed through depth (translateZ) by scroll,
+     instead of sliding vertically like a normal page. */
+  #space-wrapper{
+    position:fixed; inset:0; z-index:3;
+    perspective:1200px; perspective-origin:50% 50%;
+    overflow:hidden;
+  }
+  #space-wrapper section{
+    position:absolute; inset:0; width:100%; height:100%;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:8vh 6vw; text-align:center;
+    will-change:transform, opacity;
+    backface-visibility:hidden;
+    /* fade the bottom ~16% of every card to transparent so the rain's floor
+       collision / splash physics stays visible instead of hidden behind the card */
+    mask-image:linear-gradient(to bottom, black 78%, transparent 100%);
+    -webkit-mask-image:linear-gradient(to bottom, black 78%, transparent 100%);
+  }
+  /* real scroll length comes from this spacer; the wrapper above stays fixed.
+     height is set in JS so it can scale with the spacing multiplier. */
+  #scroll-spacer{ height:800vh; } /* fallback, overwritten on load */
+
+  #intro{ background:radial-gradient(ellipse at 50% 30%, rgba(27,38,71,.78), rgba(11,16,38,.86) 75%); }
+  #intro .eyebrow{ font-family:var(--sans); letter-spacing:.35em; text-transform:uppercase; font-size:.7rem; color:var(--mist); margin-bottom:2rem; }
+  #intro h1{ font-family:var(--serif); font-weight:600; font-style:italic; font-size:clamp(1.8rem,5vw,3.2rem); max-width:15ch; line-height:1.3; }
+  #enter-btn{
+    margin-top:3rem; padding:.9rem 2.4rem; background:transparent; border:1px solid var(--gold); color:var(--gold);
+    font-family:var(--sans); letter-spacing:.15em; text-transform:uppercase; font-size:.75rem; border-radius:40px;
+    cursor:pointer; transition:all .4s ease;
+  }
+  #enter-btn:hover{ background:var(--gold); color:var(--ink); }
+  .drip-hint{ margin-top:4rem; width:1px; height:50px; background:linear-gradient(180deg, var(--gold), transparent); animation:dripline 2.2s infinite; }
+  @keyframes dripline{ 0%{opacity:0; transform:translateY(-10px) scaleY(.4);} 50%{opacity:1;} 100%{opacity:0; transform:translateY(10px) scaleY(1);} }
+
+  #hero{ background:rgba(11,16,38,.72); }
+  #hero .eyebrow{ font-size:.75rem; letter-spacing:.35em; text-transform:uppercase; color:var(--mist); margin-bottom:1.5rem; }
+  .name-wrap{ display:flex; flex-wrap:wrap; justify-content:center; gap:.1em; }
+  .name-wrap span{
+    font-family:var(--serif); font-weight:600; font-size:clamp(2.4rem,9vw,6rem);
+    background:linear-gradient(180deg,var(--parchment),var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent;
+    display:inline-block;
+  }
+  .name-wrap .space{ width:.4em; }
+  #hero .tagline{ margin-top:2.2rem; max-width:34ch; font-family:var(--serif); font-style:italic; font-size:clamp(1.1rem,2.4vw,1.5rem); color:var(--mist); }
+
+  #meaning{ background:linear-gradient(180deg, rgba(11,16,38,.72), rgba(19,27,55,.72)); }
+  #meaning p{ font-family:var(--serif); font-size:clamp(1.3rem,3vw,2rem); line-height:1.6; max-width:26ch; color:var(--parchment); }
+  #meaning .accent{ color:var(--gold); font-style:italic; }
+  #meaning .small{ margin-top:2rem; font-size:.85rem; color:var(--mist); letter-spacing:.05em; }
+
+  #craft{ background:rgba(19,27,55,.72); }
+  svg.brush{ width:min(80vw,420px); height:auto; margin-bottom:2.2rem; }
+  .brush-path{
+    fill:none; stroke:var(--gold); stroke-width:3; stroke-linecap:round;
+    stroke-dasharray:500; stroke-dashoffset:500; transition:stroke-dashoffset 1.4s ease;
+  }
+  .active .brush-path{ stroke-dashoffset:0; }
+  #craft .section-label{ font-size:.75rem; letter-spacing:.35em; text-transform:uppercase; color:var(--mist); margin-bottom:.8rem; }
+  #craft h2{ font-family:var(--serif); font-weight:600; font-size:clamp(1.8rem,4vw,2.6rem); margin-bottom:1.6rem; max-width:16ch; }
+  #craft p{ font-family:var(--serif); font-size:clamp(1.05rem,2.2vw,1.35rem); line-height:1.8; max-width:38ch; color:var(--mist); }
+  #craft p strong{ color:var(--parchment); font-weight:600; }
+
+  #message{ background:radial-gradient(ellipse at 50% 40%, rgba(27,38,71,.75), rgba(11,16,38,.84) 80%); }
+  svg.garland{ width:min(90vw,600px); height:auto; margin-bottom:1rem; }
+  .garland-path{ fill:none; stroke:var(--gold); stroke-width:1.5; stroke-dasharray:900; stroke-dashoffset:900; transition:stroke-dashoffset 1.8s ease; }
+  .active .garland-path{ stroke-dashoffset:0; }
+  .garland-flower{ opacity:0; transform:scale(0); transition:opacity .5s ease, transform .5s ease; transform-origin:center; }
+  .active .garland-flower{ opacity:1; transform:scale(1); }
+  #message h2{
+    font-family:var(--serif); font-weight:600; font-style:italic; font-size:clamp(2.2rem,6vw,4rem);
+    background:linear-gradient(180deg, var(--parchment), var(--gold)); -webkit-background-clip:text; background-clip:text; color:transparent; margin-top:1rem;
+  }
+  #message .sub{ margin-top:1.2rem; color:var(--mist); font-size:1rem; letter-spacing:.03em; max-width:32ch; }
+  #message .date{ margin-top:.6rem; font-size:.75rem; letter-spacing:.3em; text-transform:uppercase; color:var(--rose); }
+
+  #letter{ background:rgba(244,236,220,.93); color:var(--ink); overflow-y:auto; }
+  #letter .letter-box{ max-width:560px; text-align:left; }
+  #letter .stamp{ font-size:.7rem; letter-spacing:.35em; text-transform:uppercase; color:var(--rose); margin-bottom:2rem; display:block; text-align:center; }
+  #letter p{ font-family:var(--serif); font-size:clamp(1rem,2vw,1.25rem); line-height:1.8; margin-bottom:1.2rem; color:#2A2416; }
+  #letter .sign{ margin-top:2rem; font-family:var(--serif); font-style:italic; font-size:1.4rem; color:var(--rose); text-align:right; display:block; }
+
+  #closing{ background:rgba(11,16,38,.78); overflow:hidden; }
+  #closing h2{ font-family:var(--serif); font-style:italic; font-weight:600; font-size:clamp(1.6rem,4vw,2.4rem); color:var(--parchment); max-width:22ch; }
+  #closing .heart{ width:70px; height:70px; margin-bottom:2rem; animation:pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.12); } }
+  #replay{
+    margin-top:2.6rem; background:transparent; border:1px solid var(--mist); color:var(--mist); padding:.8rem 2rem;
+    border-radius:40px; font-size:.75rem; letter-spacing:.15em; text-transform:uppercase; cursor:pointer; transition:all .4s ease;
+  }
+  #replay:hover{ border-color:var(--gold); color:var(--gold); }
+
+  /* scroll hint dots */
+  #dots{
+    position:fixed; right:22px; top:50%; transform:translateY(-50%); z-index:998;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  #dots span{ width:6px; height:6px; border-radius:50%; background:rgba(159,176,204,.35); transition:all .3s ease; }
+  #dots span.active{ background:var(--gold); height:18px; border-radius:4px; }
+
+  @media (prefers-reduced-motion: reduce){
+    *, *::before, *::after{ animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+<canvas id="rain-canvas"></canvas>
+<div id="glow"></div>
+<div id="dots"></div>
+
+<div id="space-wrapper">
+
+  <section id="intro">
+    <span class="eyebrow">a small monsoon, made just for you</span>
+    <h1>Before you scroll any further —<br>close your eyes for a second.</h1>
+    <button id="enter-btn">Begin</button>
+    <div class="drip-hint"></div>
+  </section>
+
+  <section id="hero">
+    <span class="eyebrow">for</span>
+    <div class="name-wrap" id="name-target"></div>
+    <p class="tagline">Happy Girlfriend's Day — my favorite kind of weather is you.</p>
+  </section>
+
+  <section id="meaning">
+    <div>
+      <p>In Bengali, <span class="accent">Bristi</span> means rain — the thing that arrives without asking, and somehow makes everything it touches feel more alive.</p>
+      <p class="small">That's the closest word I've found for what you do to my days.</p>
+    </div>
+  </section>
+
+  <section id="craft">
+    <svg class="brush" viewBox="0 0 400 80">
+      <path class="brush-path" d="M15,55 C80,10 130,75 190,35 C250,-5 300,60 385,25"/>
+    </svg>
+    <span class="section-label">for the artist in you</span>
+    <h2>Don't put the brush down, Bristi.</h2>
+    <p>Whatever color you're mixing right now, whatever half-finished thing is waiting on your desk — <strong>keep going.</strong> The world genuinely looks better every time you decide to make something in it. That's not a small thing. Don't let anything, ever, talk you out of it.</p>
+  </section>
+
+  <section id="message">
+    <svg class="garland" viewBox="0 0 600 120">
+      <path class="garland-path" d="M20,60 Q150,10 300,60 T580,60"/>
+      <g class="garland-flower" style="transition-delay:.3s"><circle cx="60" cy="52" r="9" fill="#E8B54D"/></g>
+      <g class="garland-flower" style="transition-delay:.5s"><circle cx="140" cy="30" r="9" fill="#C9686B"/></g>
+      <g class="garland-flower" style="transition-delay:.7s"><circle cx="220" cy="55" r="9" fill="#E8B54D"/></g>
+      <g class="garland-flower" style="transition-delay:.9s"><circle cx="300" cy="60" r="9" fill="#C9686B"/></g>
+      <g class="garland-flower" style="transition-delay:1.1s"><circle cx="380" cy="55" r="9" fill="#E8B54D"/></g>
+      <g class="garland-flower" style="transition-delay:1.3s"><circle cx="460" cy="30" r="9" fill="#C9686B"/></g>
+      <g class="garland-flower" style="transition-delay:1.5s"><circle cx="540" cy="52" r="9" fill="#E8B54D"/></g>
+    </svg>
+    <h2>Happy Girlfriend's Day, Bristi</h2>
+    <p class="sub">Every drop of today is for you.</p>
+    <p class="date">August 1st</p>
+  </section>
+
+  <section id="letter">
+    <div class="letter-box">
+      <span class="stamp">a letter, unsent until now</span>
+      <div>
+        <p>Bristi,</p>
+        <p>Happy Girlfriend's Day. It's just one square on a calendar, but I wanted today to feel like more than that — so here it is, made slowly, just for you.</p>
+        <p>I don't need a special reason to say this, but today gives me one anyway: keep making your art. Whatever pulls you toward the canvas, the sketchbook, the color — don't put it down. It's one of my favorite things about you, and I mean that completely. The world is a little better every single time you decide to create something in it.</p>
+        <p>I hope today reminds you how loved you are, exactly as you are — unfinished sketches, paint-stained hands, and all.</p>
+        <span class="sign">— always, Vikas</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="closing">
+    <svg class="heart" viewBox="0 0 24 24" fill="none">
+      <path d="M12 21s-7.5-4.6-10-9.1C.4 8.6 2 5 5.6 5c2 0 3.4 1.1 4.4 2.6C11 6.1 12.4 5 14.4 5 18 5 19.6 8.6 22 11.9 19.5 16.4 12 21 12 21z" fill="#C9686B"/>
+    </svg>
+    <h2>Keep creating, keep raining on everything you touch.</h2>
+    <button id="replay">Watch it again</button>
+  </section>
+
+</div>
+<div id="scroll-spacer"></div>
+
+<script>
+  /* ---------- progress bar ---------- */
+  const progress = document.getElementById('progress');
+  function updateProgress(){
+    const h = document.documentElement;
+    const scrolled = h.scrollTop / Math.max(1, (h.scrollHeight - h.clientHeight)) * 100;
+    progress.style.width = scrolled + '%';
+  }
+
+  /* ---------- cursor glow ---------- */
+  const glow = document.getElementById('glow');
+  window.addEventListener('mousemove', e => {
+    glow.style.left = e.clientX + 'px';
+    glow.style.top = e.clientY + 'px';
+  });
+
+  /* ---------- name reveal ---------- */
+  const nameStr = "Bristi Majumder";
+  const target = document.getElementById('name-target');
+  [...nameStr].forEach((ch) => {
+    const span = document.createElement('span');
+    if (ch === ' ') { span.className = 'space'; span.textContent = '\u00A0'; }
+    else { span.textContent = ch; }
+    target.appendChild(span);
+  });
+
+  /* ================= SPACE-SCROLL DEPTH SYSTEM ================= */
+  const sections = Array.from(document.querySelectorAll('#space-wrapper section'));
+  const DEPTH_UNIT = 1500; // px of translateZ per "section slot"
+  const SPACING_MULTIPLIER = 1.8; // more scroll distance = more breathing room between contents
+  const spacer = document.getElementById('scroll-spacer');
+  let SECTION_STEP = window.innerHeight * SPACING_MULTIPLIER;
+
+  function setSpacerHeight(){
+    spacer.style.height = ((sections.length + 1) * SPACING_MULTIPLIER * 100) + 'vh';
+  }
+  setSpacerHeight();
+
+  // nav dots
+  const dotsWrap = document.getElementById('dots');
+  sections.forEach(() => {
+    const d = document.createElement('span');
+    dotsWrap.appendChild(d);
+  });
+  const dotEls = Array.from(dotsWrap.children);
+
+  function goToSection(i){
+    window.scrollTo({ top: i * SECTION_STEP, behavior:'smooth' });
+  }
+  document.getElementById('enter-btn').addEventListener('click', () => goToSection(1));
+  document.getElementById('replay').addEventListener('click', () => goToSection(0));
+
+  function updateDepth(){
+    const continuousIndex = window.scrollY / SECTION_STEP;
+    let nearestIdx = 0, nearestDist = Infinity;
+
+    sections.forEach((sec, i) => {
+      let local = continuousIndex - i; // negative = still approaching, 0 = centered, positive = passed
+      const isLast = i === sections.length - 1;
+      if (isLast) local = Math.min(local, 0); // final section settles in place and never rushes past
+      const z = local * DEPTH_UNIT;
+      const opacity = Math.max(0, 1 - Math.abs(local) * 1.15);
+      sec.style.transform = `translateZ(${z}px)`;
+      sec.style.opacity = opacity.toFixed(3);
+      sec.style.pointerEvents = Math.abs(local) < 0.5 ? 'auto' : 'none';
+      if (Math.abs(local) < 0.42) sec.classList.add('active');
+
+      const dist = Math.abs(local);
+      if (dist < nearestDist){ nearestDist = dist; nearestIdx = i; }
+    });
+
+    dotEls.forEach((d, i) => d.classList.toggle('active', i === nearestIdx));
+    updateProgress();
+  }
+
+  function handleResize(){
+    SECTION_STEP = window.innerHeight * SPACING_MULTIPLIER;
+    setSpacerHeight();
+    updateDepth();
+  }
+  window.addEventListener('resize', handleResize);
+
+  /* ================= THREE.JS RAIN WITH SPLASH PHYSICS ================= */
+  const canvas = document.getElementById('rain-canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 0, 18);
+  camera.lookAt(0, 0, 0);
+
+  function visibleSize(z, cam) {
+    const dist = cam.position.z - z;
+    const vFOV = (cam.fov * Math.PI) / 180;
+    const height = 2 * Math.tan(vFOV / 2) * dist;
+    const width = height * cam.aspect;
+    return { width, height };
+  }
+
+  let bounds;
+  function resizeThree(){
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    bounds = visibleSize(0, camera);
+  }
+  resizeThree();
+
+  const DROP_COUNT = 320;
+  const dropGeo = new THREE.CylinderGeometry(0.022, 0.035, 0.85, 6, 1);
+  const dropMat = new THREE.MeshBasicMaterial({
+    color: 0xCADCF5, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite:false
+  });
+  const dropMesh = new THREE.InstancedMesh(dropGeo, dropMat, DROP_COUNT);
+  scene.add(dropMesh);
+
+  const drops = [];
+  const dummy = new THREE.Object3D();
+
+  function resetDrop(d, initial){
+    d.x = (Math.random() - 0.5) * bounds.width * 1.1;
+    d.z = (Math.random() - 0.5) * 8;
+    d.y = initial ? (Math.random() * bounds.height) : (bounds.height / 2 + Math.random() * 4);
+    d.speed = 5 + Math.random() * 7;
+    d.windPhase = Math.random() * Math.PI * 2;
+    d.windAmp = 0.15 + Math.random() * 0.3;
+  }
+  for (let i = 0; i < DROP_COUNT; i++){
+    const d = { x:0, y:0, z:0, speed:0, windPhase:0, windAmp:0 };
+    resetDrop(d, true);
+    drops.push(d);
+  }
+
+  const SPLASH_COUNT = 50;
+  const splashGeo = new THREE.RingGeometry(0.08, 0.11, 16);
+  const splashes = [];
+  const splashGroup = new THREE.Group();
+  scene.add(splashGroup);
+  for (let i = 0; i < SPLASH_COUNT; i++){
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xE8B54D, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite:false
+    });
+    const mesh = new THREE.Mesh(splashGeo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.visible = false;
+    splashGroup.add(mesh);
+    splashes.push({ mesh, active:false, life:0 });
+  }
+  function triggerSplash(x, z){
+    const s = splashes.find(s => !s.active);
+    if (!s) return;
+    s.active = true; s.life = 0;
+    s.mesh.position.set(x, -bounds.height/2, z);
+    s.mesh.scale.set(0.4, 0.4, 0.4);
+    s.mesh.material.opacity = 0.55;
+    s.mesh.visible = true;
+  }
+
+  const clock = new THREE.Clock();
+
+  function animate(){
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const t = clock.elapsedTime;
+    const floorY = -bounds.height / 2;
+
+    for (let i = 0; i < DROP_COUNT; i++){
+      const d = drops[i];
+      d.y -= d.speed * dt;
+      d.x += Math.sin(t * 0.6 + d.windPhase) * d.windAmp * dt;
+      if (d.y <= floorY){
+        triggerSplash(d.x, d.z);
+        resetDrop(d, false);
+      }
+      dummy.position.set(d.x, d.y, d.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      dropMesh.setMatrixAt(i, dummy.matrix);
+    }
+    dropMesh.instanceMatrix.needsUpdate = true;
+
+    splashes.forEach(s => {
+      if (!s.active) return;
+      s.life += dt;
+      const p = s.life / 0.6;
+      if (p >= 1){ s.active = false; s.mesh.visible = false; return; }
+      const scale = 0.4 + p * 2.2;
+      s.mesh.scale.set(scale, scale, scale);
+      s.mesh.material.opacity = 0.55 * (1 - p);
+    });
+
+    updateDepth();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', resizeThree);
+  updateDepth();
+</script>
+</body>
+</html>
